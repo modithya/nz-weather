@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NZ Live Weather</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical, glanceable weather tool
+   IDEA: a station readout board – one huge live number, then the fortnight around it
+   PICTURE: 15-day high/low ribbon, past 7 days shaded, today marked, next 7 ahead
+   COLOUR and TYPE: deep NZ sky band, warm orange highs, cool blue lows; Archivo numbers, Inter text
+   LAYOUT: sky band (search, city chips, live now) -> chart -> day cards -> attribution */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1219);--ink:light-dark(#0e1a24,#e8eff5);--mute:light-dark(#566676,#8fa1b2);--line:light-dark(#e3e9ef,#1f2c38);--soft:light-dark(#f2f6f9,#111b25);--hero:#0a3a63;--warm:light-dark(#d9480f,#ff7a45);--cold:light-dark(#1f66c2,#5fa2ff);--acc:#ffb000}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--hero:#0a2740}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.hero{background:var(--hero);color:#fff}
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.brand{font:700 15px Archivo,sans-serif;opacity:.85;margin-right:auto}
+.search{position:relative;flex:1 1 260px;max-width:420px}
+.search input{width:100%;height:44px;border-radius:22px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;padding:0 16px 0 42px;font:16px Inter,sans-serif}
+.search input::placeholder{color:rgba(255,255,255,.75)}
+.search>svg{position:absolute;left:15px;top:13px;pointer-events:none}
+#results{position:absolute;z-index:5;left:0;right:0;top:50px;background:var(--bg);color:var(--ink);border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.3);overflow:hidden;display:none}
+#results button{display:block;width:100%;text-align:left;padding:10px 16px;border:0;background:none;color:inherit;font:15px Inter,sans-serif;min-height:44px;cursor:pointer}
+#results button:hover,#results button:focus{background:var(--soft);outline:none}
+#results small{color:var(--mute);display:block}
+#results p{margin:0;padding:12px 16px;color:var(--mute);font-size:14px}
+.btn{height:44px;border-radius:22px;padding:0 16px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font:500 15px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.1)}
+.btn.sm{height:32px;font-size:13px;padding:0 12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:16px 0 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid rgba(255,255,255,.28);background:transparent;color:#fff;font:500 14px Inter,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:#fff;color:#0a3a63;border-color:#fff}
+.now{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:end;margin-top:22px;transition:opacity .2s}
+.loading .now{opacity:.45}
+.city{font:800 clamp(30px,5vw,48px)/1.05 Archivo,sans-serif;margin:0;text-wrap:balance}
+.region{opacity:.75;margin:4px 0 0;min-height:1.5em}
+.temp{display:flex;align-items:center;gap:14px;margin-top:10px}
+.temp b{font:800 clamp(76px,14vw,136px)/.9 Archivo,sans-serif;letter-spacing:-.03em}
+.cond{font:600 20px Archivo,sans-serif}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.16);border-radius:16px;overflow:hidden}
+.stats div{background:var(--hero);padding:13px 16px}
+.stats span{display:block;font-size:13px;opacity:.75}
+.stats strong{font:700 20px Archivo,sans-serif;white-space:nowrap}
+.meta{font-size:13px;margin-top:18px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.meta>span{opacity:.75}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ddc84;margin-right:6px;animation:p 2s infinite}
+@keyframes p{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.live{animation:none}.now{transition:none}}
+.err{background:#fde8e1;color:#7a1f05;padding:12px 16px;border-radius:12px;margin-top:16px;display:none;align-items:center;gap:12px;flex-wrap:wrap}
+.err button{height:36px;border-radius:18px;border:1px solid #7a1f05;background:none;color:#7a1f05;padding:0 14px;cursor:pointer;font:500 14px Inter,sans-serif}
+h2{font:700 clamp(22px,3vw,28px)/1.1 Archivo,sans-serif;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 14px}
+.key{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin:0 4px 2px 2px}
+.fig{position:relative;height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;color:var(--ink)}
+#chart .lab{font:600 12px Inter,sans-serif;fill:var(--mute)}
+#chart .ax{font:12px Inter,sans-serif;fill:var(--mute)}
+#chart .tb{fill:var(--warm);font-weight:700}
+#chart .vh{font:600 12px Inter,sans-serif;fill:var(--warm)}
+#chart .vl{font:600 12px Inter,sans-serif;fill:var(--cold)}
+.days{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 14px;margin-top:10px;scroll-snap-type:x proximity}
+.day{flex:none;width:100px;scroll-snap-align:center;border:1px solid var(--line);border-radius:16px;padding:12px 8px;text-align:center;background:var(--bg)}
+.day.past{background:var(--soft)}
+.day.today{border:2px solid var(--warm)}
+.day .d{font-weight:600;font-size:14px}
+.day .n{color:var(--mute);font-size:13px}
+.day .hi{color:var(--warm);font:700 18px Archivo,sans-serif}
+.day .lo{color:var(--cold);font:700 15px Archivo,sans-serif}
+.day .r{font-size:13px;color:var(--mute);white-space:nowrap}
+footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+footer a{color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(max-width:600px){.now{grid-template-columns:minmax(0,1fr)}.brand{width:100%}.fig{height:300px}}
+</style>
+</head>
+<body class="loading">
+<header class="hero band"><div class="wrap">
+  <div class="top">
+    <div class="brand">NZ Live Weather</div>
+    <div class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      <input id="q" type="search" placeholder="Search any NZ town or suburb" autocomplete="off" aria-label="Search for a city">
+      <div id="results"></div>
+    </div>
+    <button class="btn" id="geo" type="button">Use my location</button>
+  </div>
+  <div class="chips" id="chips" aria-label="Quick cities"></div>
+  <div class="now">
+    <div>
+      <h1 class="city" id="city">Loading…</h1>
+      <p class="region" id="region"></p>
+      <div class="temp"><span id="icon"></span><b id="t">--°</b></div>
+      <div class="cond" id="cond">&nbsp;</div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div class="meta">
+    <span><i class="live"></i>Live · refreshes every 10 min</span>
+    <span id="upd"></span>
+    <button class="btn sm" id="refresh" type="button">Refresh now</button>
+  </div>
+  <div class="err" id="err"><span id="errmsg"></span><button type="button" id="retry">Try again</button></div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <h2>Past 7 days and next 7 days</h2>
+  <p class="sub">Daily <span class="key" style="background:var(--warm)"></span>high and <span class="key" style="background:var(--cold)"></span>low in °C. The shaded side is the past week; today is outlined.</p>
+  <div class="fig"><svg id="chart" role="img" aria-label="Daily high and low temperatures for the past 7 days and next 7 days"></svg></div>
+  <div class="days" id="days"></div>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0), free for non-commercial use. Past days come from weather-model data for the location, not a single station.
+  For official severe weather warnings, check <a href="https://www.metservice.com/warnings/home">MetService</a>.
+</div></footer>
+
+<script>
+{
+const CITIES=[["Auckland",-36.8485,174.7633,"Auckland"],["Wellington",-41.2865,174.7762,"Wellington"],["Christchurch",-43.5321,172.6362,"Canterbury"],["Hamilton",-37.787,175.2793,"Waikato"],["Tauranga",-37.6878,176.1651,"Bay of Plenty"],["Dunedin",-45.8788,170.5028,"Otago"],["Queenstown",-45.0312,168.6626,"Otago"],["Napier",-39.4928,176.912,"Hawke's Bay"],["Nelson",-41.2706,173.284,"Nelson"],["Rotorua",-38.1368,176.2497,"Bay of Plenty"],["Palmerston North",-40.3523,175.6082,"Manawatū-Whanganui"],["New Plymouth",-39.0556,174.0752,"Taranaki"],["Whangārei",-35.7251,174.3237,"Northland"],["Invercargill",-46.4132,168.3538,"Southland"]];
+const WMO={0:["Clear sky","sun"],1:["Mainly clear","sun"],2:["Partly cloudy","part"],3:["Overcast","cloud"],45:["Fog","fog"],48:["Freezing fog","fog"],51:["Light drizzle","rain"],53:["Drizzle","rain"],55:["Heavy drizzle","rain"],56:["Freezing drizzle","rain"],57:["Freezing drizzle","rain"],61:["Light rain","rain"],63:["Rain","rain"],65:["Heavy rain","rain"],66:["Freezing rain","rain"],67:["Freezing rain","rain"],71:["Light snow","snow"],73:["Snow","snow"],75:["Heavy snow","snow"],77:["Snow grains","snow"],80:["Light showers","rain"],81:["Showers","rain"],82:["Heavy showers","rain"],85:["Snow showers","snow"],86:["Heavy snow showers","snow"],95:["Thunderstorm","storm"],96:["Thunderstorm, hail","storm"],99:["Thunderstorm, hail","storm"]};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const wx=c=>WMO[c]||["Unknown","cloud"];
+const rnd=v=>v==null?"–":Math.round(v);
+const dir=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8];
+const pd=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+let place=null,data=null,req=0,lastFetch=0,uid=0,searchTimer=null,searchReq=0;
+
+function icon(k,s,night){
+  const u=++uid;
+  const cloud=(f,dy=0)=>`<path transform="translate(0 ${dy})" d="M15 38h19a8 8 0 0 0 1.2-15.9A11 11 0 0 0 14 21a8.5 8.5 0 0 0 1 17z" fill="${f}"/>`;
+  const sun=(cx,cy,r)=>{let g=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffb000"/>`;for(let a=0;a<8;a++){const t=a*Math.PI/4;g+=`<line x1="${(cx+Math.cos(t)*(r+3)).toFixed(1)}" y1="${(cy+Math.sin(t)*(r+3)).toFixed(1)}" x2="${(cx+Math.cos(t)*(r+7)).toFixed(1)}" y2="${(cy+Math.sin(t)*(r+7)).toFixed(1)}" stroke="#ffb000" stroke-width="2.5" stroke-linecap="round"/>`}return g};
+  const moon=(cx,cy,r)=>`<mask id="m${u}"><rect width="48" height="48" fill="#fff"/><circle cx="${cx+r*.5}" cy="${cy-r*.4}" r="${r*.85}" fill="#000"/></mask><circle cx="${cx}" cy="${cy}" r="${r}" fill="#f4d58d" mask="url(#m${u})"/>`;
+  let g="";
+  if(k==="sun")g=night?moon(24,24,13):sun(24,24,9);
+  else if(k==="part")g=(night?moon(17,16,9):sun(17,16,7))+cloud("#e3eaf1",4);
+  else if(k==="cloud")g=cloud("#d3dde7");
+  else if(k==="fog")g=cloud("#cfd9e3",-6)+[38,43].map(y=>`<line x1="9" x2="39" y1="${y}" y2="${y}" stroke="#a9b8c6" stroke-width="3" stroke-linecap="round"/>`).join("");
+  else if(k==="rain")g=cloud("#cfd9e3",-6)+[16,24,32].map(x=>`<line x1="${x}" y1="36" x2="${x-3}" y2="44" stroke="#3b8be8" stroke-width="3" stroke-linecap="round"/>`).join("");
+  else if(k==="snow")g=cloud("#dfe7ef",-6)+[16,24,32].map((x,i)=>`<circle cx="${x}" cy="${i%2?42:38}" r="2.6" fill="#fff" stroke="#8fb3d9"/>`).join("");
+  else g=cloud("#9fb0c0",-6)+`<path d="M25 30l-6 9h5l-3 8 9-11h-5l3-6z" fill="#ffb000"/>`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">${g}</svg>`;
+}
+
+function todayIdx(){
+  if(!data)return 7;
+  const t=data.current&&data.current.time?data.current.time.slice(0,10):"";
+  const i=data.daily.time.indexOf(t);
+  return i<0?7:i;
+}
+
+function save(){try{localStorage.setItem("nzwx.place",JSON.stringify(place))}catch(e){}}
+function loadSaved(){try{const p=JSON.parse(localStorage.getItem("nzwx.place"));if(p&&typeof p.lat==="number")return p}catch(e){}return null}
+
+function renderChips(){
+  $("chips").innerHTML=CITIES.map(([n,la,lo],i)=>{
+    const on=place&&Math.abs(place.lat-la)<.02&&Math.abs(place.lon-lo)<.02;
+    return `<button class="chip" type="button" data-i="${i}" aria-pressed="${on}">${esc(n)}</button>`;
+  }).join("");
+}
+
+function setPlace(p){
+  place=p;save();renderChips();
+  $("city").textContent=p.name;
+  $("region").textContent=p.region||"";
+  $("q").value="";hideResults();
+  refresh();
+}
+
+async function refresh(){
+  if(!place)return;
+  const my=++req;
+  document.body.classList.add("loading");
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}`+
+    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weather_code,is_day`+
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`+
+    `&past_days=7&forecast_days=8&timezone=auto`;
+  try{
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);
+    const r=await fetch(u,{signal:ac.signal});clearTimeout(to);
+    if(!r.ok)throw new Error("The weather service answered "+r.status);
+    const j=await r.json();
+    if(my!==req)return;
+    data=j;lastFetch=Date.now();
+    $("err").style.display="none";
+    render();
+  }catch(e){
+    if(my!==req)return;
+    $("errmsg").textContent=/^https?:$/.test(location.protocol)?"Couldn't load the weather right now. Check your internet connection.":"Live data is blocked because this file was opened from your phone's storage. Open the app from a web address (https://…) instead.";
+    $("err").style.display="flex";
+  }finally{
+    if(my===req)document.body.classList.remove("loading");
+  }
+}
+
+function render(){
+  const c=data.current,D=data.daily,ti=todayIdx(),[txt,kind]=wx(c.weather_code);
+  $("t").textContent=rnd(c.temperature_2m)+"°";
+  $("icon").innerHTML=icon(kind,64,c.is_day===0);
+  $("cond").textContent=txt;
+  const pp=D.precipitation_probability_max?D.precipitation_probability_max[ti]:null;
+  const st=[
+    ["Feels like",rnd(c.apparent_temperature)+"°"],
+    ["Today high / low",`${rnd(D.temperature_2m_max[ti])}° / ${rnd(D.temperature_2m_min[ti])}°`],
+    ["Humidity",rnd(c.relative_humidity_2m)+"%"],
+    ["Wind",`${rnd(c.wind_speed_10m)} km/h ${dir(c.wind_direction_10m)}`],
+    ["Rain today",(D.precipitation_sum[ti]==null?"–":D.precipitation_sum[ti].toFixed(1))+" mm"],
+    ["Chance of rain",(pp==null?"–":pp)+"%"]
+  ];
+  $("stats").innerHTML=st.map(([a,b])=>`<div><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join("");
+  $("upd").textContent="Updated "+new Date().toLocaleTimeString("en-NZ",{hour:"numeric",minute:"2-digit"});
+  document.title=`${rnd(c.temperature_2m)}° ${place.name} · NZ Live Weather`;
+
+  $("days").innerHTML=D.time.map((t,i)=>{
+    const d=pd(t),[dt,dk]=wx(D.weather_code[i]);
+    const cls=i<ti?"past":i===ti?"today":"";
+    const rain=D.precipitation_sum[i];
+    return `<div class="day ${cls}" title="${esc(dt)}">
+      <div class="d">${i===ti?"Today":esc(d.toLocaleDateString("en-NZ",{weekday:"short"}))}</div>
+      <div class="n">${esc(d.toLocaleDateString("en-NZ",{day:"numeric",month:"short"}))}</div>
+      ${icon(dk,40,false)}
+      <div class="hi">${rnd(D.temperature_2m_max[i])}°</div>
+      <div class="lo">${rnd(D.temperature_2m_min[i])}°</div>
+      <div class="r">${rain==null?"–":rain.toFixed(1)} mm</div></div>`;
+  }).join("");
+  const box=$("days"),card=box.children[ti];
+  if(card)box.scrollLeft=card.offsetLeft-box.clientWidth/2+card.clientWidth/2;
+  draw();
+}
+
+const svg=$("chart");
+function draw(){
+  if(!data)return;
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const D=data.daily,n=D.time.length,ti=todayIdx(),narrow=W<520;
+  const L=narrow?30:38,R=8,T=36,B=46;
+  const step=(W-L-R)/n,X=i=>L+step*(i+.5);
+  const hi=D.temperature_2m_max,lo=D.temperature_2m_min;
+  const idx=[...Array(n).keys()].filter(i=>hi[i]!=null&&lo[i]!=null);
+  if(!idx.length){svg.innerHTML="";return}
+  const vals=idx.map(i=>hi[i]).concat(idx.map(i=>lo[i]));
+  const mn=Math.floor((Math.min(...vals)-4)/5)*5,mx=Math.ceil((Math.max(...vals)+3)/5)*5;
+  const Y=v=>T+(mx-v)/(mx-mn)*(H-T-B);
+  const px=L+step*ti;
+  let s=`<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef5a1f" stop-opacity=".3"/><stop offset="1" stop-color="#2a7de1" stop-opacity=".3"/></linearGradient></defs>`;
+  s+=`<rect x="${L}" y="${T-8}" width="${Math.max(0,px-L)}" height="${H-T-B+8}" fill="currentColor" opacity=".05"/>`;
+  s+=`<rect x="${px+1}" y="${T-8}" width="${step-2}" height="${H-T-B+8}" rx="6" fill="#ef5a1f" opacity=".12"/>`;
+  s+=`<text x="${L+4}" y="${T-16}" class="lab">Past 7 days</text><text x="${W-R-4}" y="${T-16}" text-anchor="end" class="lab">Next 7 days</text>`;
+  for(let v=mn;v<=mx;v+=5)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".1"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" class="ax">${v}°</text>`;
+  const area=idx.map(i=>`${X(i).toFixed(1)},${Y(hi[i]).toFixed(1)}`).concat(idx.slice().reverse().map(i=>`${X(i).toFixed(1)},${Y(lo[i]).toFixed(1)}`)).join(" ");
+  s+=`<polygon points="${area}" fill="url(#g)"/>`;
+  const line=(a,cls)=>`<polyline points="${idx.map(i=>X(i).toFixed(1)+","+Y(a[i]).toFixed(1)).join(" ")}" fill="none" style="stroke:var(${cls})" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s+=line(hi,"--warm")+line(lo,"--cold");
+  idx.forEach(i=>{
+    const r=i===ti?5.5:3.5;
+    s+=`<circle cx="${X(i)}" cy="${Y(hi[i])}" r="${r}" style="fill:var(--warm)"/><circle cx="${X(i)}" cy="${Y(lo[i])}" r="${r}" style="fill:var(--cold)"/>`;
+    if(!narrow||i%2===ti%2)s+=`<text x="${X(i)}" y="${Y(hi[i])-10}" text-anchor="middle" class="vh">${Math.round(hi[i])}°</text><text x="${X(i)}" y="${Y(lo[i])+19}" text-anchor="middle" class="vl">${Math.round(lo[i])}°</text>`;
+  });
+  D.time.forEach((t,i)=>{
+    const d=pd(t),w=d.toLocaleDateString("en-NZ",{weekday:"short"});
+    const lab=narrow?w.slice(0,2):(i===ti?"Today":w);
+    s+=`<text x="${X(i)}" y="${H-B+20}" text-anchor="middle" class="ax${i===ti?" tb":""}">${esc(lab)}</text><text x="${X(i)}" y="${H-B+37}" text-anchor="middle" class="ax">${d.getDate()}</text>`;
+  });
+  svg.innerHTML=s;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+function hideResults(){$("results").style.display="none"}
+async function search(q){
+  const my=++searchReq,box=$("results");
+  box.style.display="block";box.innerHTML="<p>Searching…</p>";
+  try{
+    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=en&format=json&countryCode=NZ`);
+    const j=await r.json();
+    if(my!==searchReq)return;
+    const list=j.results||[];
+    box._list=list;
+    box.innerHTML=list.length?list.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.name)}<small>${esc([p.admin2,p.admin1].filter(Boolean).join(", "))}</small></button>`).join(""):"<p>No New Zealand places found.</p>";
+  }catch(e){if(my===searchReq)box.innerHTML="<p>Search isn't available right now.</p>"}
+}
+function pickResult(i){
+  const p=($("results")._list||[])[i];if(!p)return;
+  setPlace({name:p.name,region:[p.admin2,p.admin1].filter(Boolean).join(", "),lat:p.latitude,lon:p.longitude});
+}
+
+$("q").addEventListener("input",e=>{
+  const q=e.target.value.trim();clearTimeout(searchTimer);
+  if(q.length<2){hideResults();return}
+  searchTimer=setTimeout(()=>search(q),300);
+});
+$("q").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){e.preventDefault();pickResult(0)}
+  if(e.key==="Escape")hideResults();
+});
+$("results").addEventListener("click",e=>{const b=e.target.closest("button");if(b)pickResult(+b.dataset.i)});
+document.addEventListener("click",e=>{if(!e.target.closest(".search"))hideResults()});
+$("chips").addEventListener("click",e=>{
+  const b=e.target.closest(".chip");if(!b)return;
+  const [n,la,lo,rg]=CITIES[+b.dataset.i];setPlace({name:n,region:rg,lat:la,lon:lo});
+});
+$("geo").addEventListener("click",()=>{
+  if(!window.isSecureContext){$("errmsg").textContent="Location only works when the app is opened from an https:// web address.";$("err").style.display="flex";return}
+  if(!navigator.geolocation){$("errmsg").textContent="Location isn't available in this browser.";$("err").style.display="flex";return}
+  $("geo").textContent="Finding you…";
+  navigator.geolocation.getCurrentPosition(
+    pos=>{$("geo").textContent="Use my location";setPlace({name:"My location",region:`${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`,lat:+pos.coords.latitude.toFixed(4),lon:+pos.coords.longitude.toFixed(4)})},
+    ()=>{$("geo").textContent="Use my location";$("errmsg").textContent="Location permission was refused. Pick a city instead.";$("err").style.display="flex"},
+    {timeout:10000,maximumAge:600000});
+});
+$("refresh").addEventListener("click",refresh);
+$("retry").addEventListener("click",refresh);
+setInterval(refresh,10*60*1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-lastFetch>5*60*1000)refresh()});
+
+const saved=loadSaved();
+const [n0,la0,lo0,rg0]=CITIES[0];
+setPlace(saved||{name:n0,region:rg0,lat:la0,lon:lo0});
+}
+</script>
+</body>
+</html>
