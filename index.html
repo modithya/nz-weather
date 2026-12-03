@@ -358,14 +358,41 @@ $("chips").addEventListener("click",e=>{
   const b=e.target.closest(".chip");if(!b)return;
   const [n,la,lo,rg]=CITIES[+b.dataset.i];setPlace({name:n,region:rg,lat:la,lon:lo});
 });
+async function suburbOf(lat,lon){
+  try{
+    const j=await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`,8000);
+    const name=j.locality||j.city;
+    if(name)return{name,region:[...new Set([j.city&&j.city!==name?j.city:"",j.principalSubdivision].filter(Boolean))].join(", ")};
+  }catch(e){}
+  try{
+    const j=await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1&accept-language=en`,8000);
+    const a=j.address||{},name=a.suburb||a.neighbourhood||a.village||a.town||a.city;
+    if(name)return{name,region:[...new Set([a.city&&a.city!==name?a.city:a.town&&a.town!==name?a.town:"",a.state].filter(Boolean))].join(", ")};
+  }catch(e){}
+  return null;
+}
+function locate(quiet){
+  if(!window.isSecureContext||!navigator.geolocation)return;
+  if(!quiet)$("geo").textContent="Finding you…";
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    $("geo").textContent="Use my location";
+    const lat=+pos.coords.latitude.toFixed(4),lon=+pos.coords.longitude.toFixed(4);
+    setPlace({name:"Your location",region:"Finding your suburb…",lat,lon,mine:true});
+    const sb=await suburbOf(lat,lon);
+    if(place&&place.mine&&place.lat===lat&&place.lon===lon){
+      place.name=sb?sb.name:"Your location";place.region=sb?sb.region:`${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+      save();$("city").textContent=place.name;$("region").textContent=place.region;
+      if(data)document.title=`${$("t").textContent} ${place.name} · NZ Live Weather`;
+    }
+  },()=>{
+    $("geo").textContent="Use my location";
+    if(!quiet){$("errmsg").textContent="Location permission was refused. Allow location for this site, or pick a city instead.";$("err").style.display="flex"}
+  },{timeout:10000,maximumAge:300000});
+}
 $("geo").addEventListener("click",()=>{
   if(!window.isSecureContext){$("errmsg").textContent="Location only works when the app is opened from an https:// web address.";$("err").style.display="flex";return}
   if(!navigator.geolocation){$("errmsg").textContent="Location isn't available in this browser.";$("err").style.display="flex";return}
-  $("geo").textContent="Finding you…";
-  navigator.geolocation.getCurrentPosition(
-    pos=>{$("geo").textContent="Use my location";setPlace({name:"My location",region:`${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`,lat:+pos.coords.latitude.toFixed(4),lon:+pos.coords.longitude.toFixed(4)})},
-    ()=>{$("geo").textContent="Use my location";$("errmsg").textContent="Location permission was refused. Pick a city instead.";$("err").style.display="flex"},
-    {timeout:10000,maximumAge:600000});
+  $("err").style.display="none";locate(false);
 });
 $("refresh").addEventListener("click",refresh);
 $("retry").addEventListener("click",refresh);
@@ -375,6 +402,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now(
 const saved=loadSaved();
 const [n0,la0,lo0,rg0]=CITIES[0];
 setPlace(saved||{name:n0,region:rg0,lat:la0,lon:lo0});
+if(saved&&saved.mine)locate(true);
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
