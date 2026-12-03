@@ -193,7 +193,7 @@ async function refresh(){
     render();
   }catch(e){
     if(my!==req)return;
-    $("errmsg").textContent=/^https?:$/.test(location.protocol)?"Couldn't load the weather right now. Check your internet connection.":"Live data is blocked because this file was opened from your phone's storage. Open the app from a web address (https://…) instead.";
+    $("errmsg").textContent=/^https?:$/.test(location.protocol)?"Couldn't load the weather ("+(e.name==="AbortError"?"took too long":e.message||e.name)+"). Tap Try again.":"Live data is blocked because this file was opened from your phone's storage. Open the app from a web address (https://…) instead.";
     $("err").style.display="flex";
   }finally{
     if(my===req)document.body.classList.remove("loading");
