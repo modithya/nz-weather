@@ -103,7 +103,7 @@ footer a{color:inherit}
   </div>
   <div class="meta">
     <span><i class="live"></i>Live · refreshes every 10 min</span>
-    <span id="upd"></span>
+    <span id="upd"></span><span id="src"></span>
     <button class="btn sm" id="refresh" type="button">Refresh now</button>
   </div>
   <div class="err" id="err"><span id="errmsg"></span><button type="button" id="retry">Try again</button></div>
@@ -174,6 +174,44 @@ function setPlace(p){
   refresh();
 }
 
+async function getJSON(u,ms){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms);
+  try{const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw new Error("error "+r.status);return await r.json()}
+  finally{clearTimeout(to)}
+}
+const TZ="Pacific/Auckland";
+const fmt=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+function local(iso){const o={};fmt.formatToParts(new Date(iso)).forEach(x=>o[x.type]=x.value);return{date:`${o.year}-${o.month}-${o.day}`,hour:+o.hour,time:`${o.year}-${o.month}-${o.day}T${o.hour}:${o.minute}`}}
+function metWx(code){
+  if(!code)return["Unknown","cloud"];
+  const c=code.replace(/_(day|night|polartwilight)$/,""),pre=c.startsWith("light")?"Light ":c.startsWith("heavy")?"Heavy ":"";
+  if(c.includes("thunder"))return["Thunderstorm","storm"];
+  if(c.includes("snow")||c.includes("sleet"))return[pre+(c.includes("sleet")?"sleet":"snow"),"snow"];
+  if(c.includes("showers"))return[pre+"showers","rain"];
+  if(c.includes("rain"))return[pre+"rain","rain"];
+  return({clearsky:["Clear sky","sun"],fair:["Mainly clear","sun"],partlycloudy:["Partly cloudy","part"],cloudy:["Cloudy","cloud"],fog:["Fog","fog"]})[c]||["Cloudy","cloud"];
+}
+async function fromMet(p){
+  const j=await getJSON(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${(+p.lat).toFixed(4)}&lon=${(+p.lon).toFixed(4)}`,10000);
+  const ts=j.properties.timeseries,days={},order=[];
+  ts.forEach(t=>{
+    const L=local(t.time),d=t.data,det=d.instant.details;
+    if(!days[L.date]){days[L.date]={hi:-99,lo:99,rain:0,sym:null,dist:99};order.push(L.date)}
+    const D=days[L.date];
+    D.hi=Math.max(D.hi,det.air_temperature);D.lo=Math.min(D.lo,det.air_temperature);
+    const p1=d.next_1_hours,p6=d.next_6_hours;
+    D.rain+=p1?p1.details.precipitation_amount||0:p6?p6.details.precipitation_amount||0:0;
+    const sym=(p6||p1||{}).summary;
+    if(sym&&Math.abs(L.hour-12)<D.dist){D.dist=Math.abs(L.hour-12);D.sym=sym.symbol_code}
+  });
+  const dates=order.slice(0,8),now=ts[0],nd=now.data,nl=local(now.time);
+  const ns=(nd.next_1_hours||nd.next_6_hours||{}).summary;
+  const cw=metWx(ns&&ns.symbol_code);
+  return{src:"MET Norway (backup)",noPast:true,
+    current:{time:nl.time,temperature_2m:nd.instant.details.air_temperature,apparent_temperature:null,relative_humidity_2m:nd.instant.details.relative_humidity,wind_speed_10m:nd.instant.details.wind_speed*3.6,wind_direction_10m:nd.instant.details.wind_from_direction,is_day:ns&&/_night$/.test(ns.symbol_code)?0:1,wx:cw},
+    daily:{time:dates,wx:dates.map(d=>metWx(days[d].sym)),temperature_2m_max:dates.map(d=>days[d].hi),temperature_2m_min:dates.map(d=>days[d].lo),precipitation_sum:dates.map(d=>days[d].rain),precipitation_probability_max:dates.map(()=>null)}};
+}
+
 async function refresh(){
   if(!place)return;
   const my=++req;
@@ -183,10 +221,9 @@ async function refresh(){
     `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`+
     `&past_days=7&forecast_days=8&timezone=auto`;
   try{
-    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);
-    const r=await fetch(u,{signal:ac.signal});clearTimeout(to);
-    if(!r.ok)throw new Error("The weather service answered "+r.status);
-    const j=await r.json();
+    let j;
+    try{j=await getJSON(u,8000);j.src="Open-Meteo"}
+    catch(e1){j=await fromMet(place)}
     if(my!==req)return;
     data=j;lastFetch=Date.now();
     $("err").style.display="none";
@@ -201,7 +238,7 @@ async function refresh(){
 }
 
 function render(){
-  const c=data.current,D=data.daily,ti=todayIdx(),[txt,kind]=wx(c.weather_code);
+  const c=data.current,D=data.daily,ti=todayIdx(),[txt,kind]=c.wx||wx(c.weather_code);
   $("t").textContent=rnd(c.temperature_2m)+"°";
   $("icon").innerHTML=icon(kind,64,c.is_day===0);
   $("cond").textContent=txt;
@@ -215,11 +252,12 @@ function render(){
     ["Chance of rain",(pp==null?"–":pp)+"%"]
   ];
   $("stats").innerHTML=st.map(([a,b])=>`<div><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join("");
+  $("src").textContent="Source: "+data.src+(data.noPast?" · past week unavailable":"");
   $("upd").textContent="Updated "+new Date().toLocaleTimeString("en-NZ",{hour:"numeric",minute:"2-digit"});
   document.title=`${rnd(c.temperature_2m)}° ${place.name} · NZ Live Weather`;
 
   $("days").innerHTML=D.time.map((t,i)=>{
-    const d=pd(t),[dt,dk]=wx(D.weather_code[i]);
+    const d=pd(t),[dt,dk]=D.wx?D.wx[i]:wx(D.weather_code[i]);
     const cls=i<ti?"past":i===ti?"today":"";
     const rain=D.precipitation_sum[i];
     return `<div class="day ${cls}" title="${esc(dt)}">
@@ -252,7 +290,7 @@ function draw(){
   let s=`<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef5a1f" stop-opacity=".3"/><stop offset="1" stop-color="#2a7de1" stop-opacity=".3"/></linearGradient></defs>`;
   s+=`<rect x="${L}" y="${T-8}" width="${Math.max(0,px-L)}" height="${H-T-B+8}" fill="currentColor" opacity=".05"/>`;
   s+=`<rect x="${px+1}" y="${T-8}" width="${step-2}" height="${H-T-B+8}" rx="6" fill="#ef5a1f" opacity=".12"/>`;
-  s+=`<text x="${L+4}" y="${T-16}" class="lab">Past 7 days</text><text x="${W-R-4}" y="${T-16}" text-anchor="end" class="lab">Next 7 days</text>`;
+  if(ti>0)s+=`<text x="${L+4}" y="${T-16}" class="lab">Past 7 days</text>`;s+=`<text x="${W-R-4}" y="${T-16}" text-anchor="end" class="lab">Next 7 days</text>`;
   for(let v=mn;v<=mx;v+=5)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".1"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" class="ax">${v}°</text>`;
   const area=idx.map(i=>`${X(i).toFixed(1)},${Y(hi[i]).toFixed(1)}`).concat(idx.slice().reverse().map(i=>`${X(i).toFixed(1)},${Y(lo[i]).toFixed(1)}`)).join(" ");
   s+=`<polygon points="${area}" fill="url(#g)"/>`;
@@ -283,7 +321,12 @@ async function search(q){
     const list=j.results||[];
     box._list=list;
     box.innerHTML=list.length?list.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.name)}<small>${esc([p.admin2,p.admin1].filter(Boolean).join(", "))}</small></button>`).join(""):"<p>No New Zealand places found.</p>";
-  }catch(e){if(my===searchReq)box.innerHTML="<p>Search isn't available right now.</p>"}
+  }catch(e){
+    if(my!==searchReq)return;
+    const ql=q.toLowerCase(),list=CITIES.filter(c=>c[0].toLowerCase().includes(ql)).map(c=>({name:c[0],admin1:c[3],latitude:c[1],longitude:c[2]}));
+    box._list=list;
+    box.innerHTML=list.length?list.map((p,i)=>`<button type="button" data-i="${i}">${esc(p.name)}<small>${esc(p.admin1)}</small></button>`).join(""):"<p>Search isn't available on this network. Pick a city button instead.</p>";
+  }
 }
 function pickResult(i){
   const p=($("results")._list||[])[i];if(!p)return;
