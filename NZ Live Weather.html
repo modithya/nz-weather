@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a3a63">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NZ Weather">
 <title>NZ Live Weather</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -18,7 +26,8 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
 .wrap{max-width:1180px;margin:0 auto}
-.hero{background:var(--hero);color:#fff}
+.hero{background:var(--hero);color:#fff;padding-top:calc(clamp(20px,4vw,48px) + env(safe-area-inset-top))}
+footer{padding-bottom:calc(clamp(20px,4vw,48px) + env(safe-area-inset-bottom))}
 .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .brand{font:700 15px Archivo,sans-serif;opacity:.85;margin-right:auto}
 .search{position:relative;flex:1 1 260px;max-width:420px}
@@ -365,6 +374,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now(
 const saved=loadSaved();
 const [n0,la0,lo0,rg0]=CITIES[0];
 setPlace(saved||{name:n0,region:rg0,lat:la0,lon:lo0});
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
 </body>
