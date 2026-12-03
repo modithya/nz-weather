@@ -359,15 +359,22 @@ $("chips").addEventListener("click",e=>{
   const [n,la,lo,rg]=CITIES[+b.dataset.i];setPlace({name:n,region:rg,lat:la,lon:lo});
 });
 async function suburbOf(lat,lon){
+  const bad=n=>!n||/local board|ward|district|region|council/i.test(n);
+  const uniq=a=>[...new Set(a.filter(Boolean))].join(", ");
+  // 1st choice: OpenStreetMap, which knows NZ suburbs (e.g. Ormiston, Ponsonby)
+  try{
+    const j=await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1&accept-language=en`,8000);
+    const a=j.address||{};
+    const name=[a.suburb,a.neighbourhood,a.quarter,a.hamlet,a.village,a.town,a.city].find(n=>!bad(n));
+    if(name)return{name,region:uniq([a.city!==name&&a.city,a.town!==name&&a.town,a.state])};
+  }catch(e){}
+  // Backup: BigDataCloud, skipping council areas such as "Howick Local Board"
   try{
     const j=await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`,8000);
-    const name=j.locality||j.city;
-    if(name)return{name,region:[...new Set([j.city&&j.city!==name?j.city:"",j.principalSubdivision].filter(Boolean))].join(", ")};
-  }catch(e){}
-  try{
-    const j=await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1&accept-language=en`,8000);
-    const a=j.address||{},name=a.suburb||a.neighbourhood||a.village||a.town||a.city;
-    if(name)return{name,region:[...new Set([a.city&&a.city!==name?a.city:a.town&&a.town!==name?a.town:"",a.state].filter(Boolean))].join(", ")};
+    const info=((j.localityInfo&&j.localityInfo.administrative)||[]).concat((j.localityInfo&&j.localityInfo.informative)||[]);
+    const cand=[j.locality].concat(info.filter(x=>x.order).sort((x,y)=>y.order-x.order).map(x=>x.name)).find(n=>!bad(n)&&n!==j.principalSubdivision&&n!=="New Zealand");
+    const name=cand||j.city;
+    if(name)return{name,region:uniq([j.city!==name&&j.city,j.principalSubdivision])};
   }catch(e){}
   return null;
 }
