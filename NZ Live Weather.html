@@ -20,8 +20,9 @@
    PICTURE: 15-day high/low ribbon, past 7 days shaded, today marked, next 7 ahead
    COLOUR and TYPE: deep NZ sky band, warm orange highs, cool blue lows; Archivo numbers, Inter text
    LAYOUT: sky band (search, city chips, live now) -> chart -> day cards -> attribution */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1219);--ink:light-dark(#0e1a24,#e8eff5);--mute:light-dark(#566676,#8fa1b2);--line:light-dark(#e3e9ef,#1f2c38);--soft:light-dark(#f2f6f9,#111b25);--hero:#0a3a63;--warm:light-dark(#d9480f,#ff7a45);--cold:light-dark(#1f66c2,#5fa2ff);--acc:#ffb000}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--hero:#0a2740}
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#0e1a24;--mute:#566676;--line:#e3e9ef;--soft:#f2f6f9;--hero:#0a3a63;--warm:#d9480f;--cold:#1f66c2;--acc:#ffb000}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b1219;--ink:#e8eff5;--mute:#8fa1b2;--line:#1f2c38;--soft:#111b25;--warm:#ff7a45;--cold:#5fa2ff;--hero:#0a2740}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--bg:#0b1219;--ink:#e8eff5;--mute:#8fa1b2;--line:#1f2c38;--soft:#111b25;--warm:#ff7a45;--cold:#5fa2ff;--hero:#0a2740}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
