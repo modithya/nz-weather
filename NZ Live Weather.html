@@ -84,6 +84,43 @@ h2{font:700 clamp(22px,3vw,28px)/1.1 Archivo,sans-serif;margin:0 0 6px}
 .day .hi{color:var(--warm);font:700 18px Archivo,sans-serif}
 .day .lo{color:var(--cold);font:700 15px Archivo,sans-serif}
 .day .r{font-size:13px;color:var(--mute);white-space:nowrap}
+.day{font:inherit;color:inherit;cursor:pointer}
+.day:hover{border-color:var(--warm)}
+.day .more{font-size:12px;color:var(--warm);font-weight:600;margin-top:4px}
+#chart .hit{cursor:pointer}
+.sheet{position:fixed;inset:0;z-index:30;display:none;background:rgba(5,12,20,.55)}
+.sheet.open{display:flex;align-items:flex-end;justify-content:center}
+.panel{background:var(--bg);color:var(--ink);width:min(760px,100%);max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:22px 22px 0 0;padding:18px max(4vw,16px) calc(24px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.panel{animation:none}}
+@media(min-width:760px){.sheet.open{align-items:center}.panel{border-radius:22px}}
+body.lock{overflow:hidden}
+.phead{display:flex;align-items:center;gap:8px;position:sticky;top:-18px;background:var(--bg);padding:6px 0 10px;z-index:2}
+.ptitle{flex:1;text-align:center}
+.ptitle h3{font:800 24px/1.1 Archivo,sans-serif;margin:0}
+.ptitle p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.nav{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 20px Inter,sans-serif;cursor:pointer;flex:none}
+.nav:disabled{opacity:.3;cursor:default}
+.dmain{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
+.dcond{font:700 20px Archivo,sans-serif}
+.dhl .hi{color:var(--warm);font:800 34px Archivo,sans-serif}.dhl .lo{color:var(--cold);font:800 26px Archivo,sans-serif;margin-left:6px}
+.dstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.dstats div{background:var(--bg);padding:10px 12px}
+.dstats span{display:block;font-size:12px;color:var(--mute)}
+.dstats strong{font:700 16px Archivo,sans-serif}
+.fig2{position:relative;height:210px;margin:18px 0 6px}
+.fig2>svg{position:absolute;inset:0;width:100%;height:100%;color:var(--ink)}
+#hchart .lab{font:600 12px Inter,sans-serif;fill:var(--mute)}#hchart .ax{font:12px Inter,sans-serif;fill:var(--mute)}#hchart .vh{font:600 12px Inter,sans-serif;fill:var(--warm)}
+.hrow{display:grid;grid-template-columns:52px minmax(0,1fr) 62px 58px 66px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hhead{font-size:12px;color:var(--mute);border-bottom:2px solid var(--line);padding-top:2px}
+.hrow small{display:block;font-size:12px;color:var(--mute);white-space:nowrap}
+.ht{font-weight:600;white-space:nowrap}
+.hc{display:flex;align-items:center;gap:6px}
+.hv b{font:700 17px Archivo,sans-serif;color:var(--warm)}
+.hr{color:var(--cold);font-weight:600;text-align:right}.hw{text-align:right;font-weight:600}
+.hhead span:nth-child(n+3){text-align:right}
+.none{color:var(--mute)}
+@media(max-width:520px){.dstats{grid-template-columns:repeat(2,minmax(0,1fr))}.dstats div:last-child:nth-child(odd){grid-column:span 2}.hrow{grid-template-columns:44px minmax(0,1fr) 54px 50px 58px;gap:6px}.hc span{display:none}.hhead span:nth-child(2){visibility:hidden}}
 footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 footer a{color:inherit}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -121,10 +158,24 @@ footer a{color:inherit}
 
 <main class="band"><div class="wrap">
   <h2>Past 7 days and next 7 days</h2>
-  <p class="sub">Daily <span class="key" style="background:var(--warm)"></span>high and <span class="key" style="background:var(--cold)"></span>low in °C. The shaded side is the past week; today is outlined.</p>
+  <p class="sub">Tap any day for its full forecast. Daily <span class="key" style="background:var(--warm)"></span>high and <span class="key" style="background:var(--cold)"></span>low in °C. The shaded side is the past week; today is outlined.</p>
   <div class="fig"><svg id="chart" role="img" aria-label="Daily high and low temperatures for the past 7 days and next 7 days"></svg></div>
   <div class="days" id="days"></div>
 </div></main>
+
+<div class="sheet" id="sheet" aria-hidden="true">
+  <div class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="dtitle">
+    <div class="phead">
+      <button type="button" class="nav" id="dprev" aria-label="Previous day">‹</button>
+      <div class="ptitle"><h3 id="dtitle"></h3><p id="dsub"></p></div>
+      <button type="button" class="nav" id="dnext" aria-label="Next day">›</button>
+      <button type="button" class="nav" id="dclose" aria-label="Close">✕</button>
+    </div>
+    <div id="dsum"></div>
+    <div class="fig2" id="hfig"><svg id="hchart" role="img" aria-label="Hourly temperature"></svg></div>
+    <div id="hrs"></div>
+  </div>
+</div>
 
 <footer class="band"><div class="wrap">
   Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0), free for non-commercial use. Past days come from weather-model data for the location, not a single station.
@@ -189,6 +240,10 @@ async function getJSON(u,ms){
   try{const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw new Error("error "+r.status);return await r.json()}
   finally{clearTimeout(to)}
 }
+function omHours(j){
+  const H=j.hourly;if(!H)return[];
+  return H.time.map((t,i)=>({t,temp:H.temperature_2m[i],feels:H.apparent_temperature[i],pop:H.precipitation_probability[i],rain:H.precipitation[i],wx:wx(H.weather_code[i]),night:H.is_day[i]===0,wind:H.wind_speed_10m[i],wdir:H.wind_direction_10m[i],hum:H.relative_humidity_2m[i]}));
+}
 const TZ="Pacific/Auckland";
 const fmt=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 function local(iso){const o={};fmt.formatToParts(new Date(iso)).forEach(x=>o[x.type]=x.value);return{date:`${o.year}-${o.month}-${o.day}`,hour:+o.hour,time:`${o.year}-${o.month}-${o.day}T${o.hour}:${o.minute}`}}
@@ -214,10 +269,12 @@ async function fromMet(p){
     const sym=(p6||p1||{}).summary;
     if(sym&&Math.abs(L.hour-12)<D.dist){D.dist=Math.abs(L.hour-12);D.sym=sym.symbol_code}
   });
+  const hours=ts.map(t=>{const L=local(t.time),d=t.data,det=d.instant.details,x=d.next_1_hours||d.next_6_hours||{},code=x.summary&&x.summary.symbol_code;
+    return{t:L.time,temp:det.air_temperature,feels:null,pop:null,rain:x.details?x.details.precipitation_amount:null,wx:metWx(code),night:/_night$/.test(code||""),wind:det.wind_speed*3.6,wdir:det.wind_from_direction,hum:det.relative_humidity}});
   const dates=order.slice(0,8),now=ts[0],nd=now.data,nl=local(now.time);
   const ns=(nd.next_1_hours||nd.next_6_hours||{}).summary;
   const cw=metWx(ns&&ns.symbol_code);
-  return{src:"MET Norway (backup)",noPast:true,
+  return{src:"MET Norway (backup)",noPast:true,hours,
     current:{time:nl.time,temperature_2m:nd.instant.details.air_temperature,apparent_temperature:null,relative_humidity_2m:nd.instant.details.relative_humidity,wind_speed_10m:nd.instant.details.wind_speed*3.6,wind_direction_10m:nd.instant.details.wind_from_direction,is_day:ns&&/_night$/.test(ns.symbol_code)?0:1,wx:cw},
     daily:{time:dates,wx:dates.map(d=>metWx(days[d].sym)),temperature_2m_max:dates.map(d=>days[d].hi),temperature_2m_min:dates.map(d=>days[d].lo),precipitation_sum:dates.map(d=>days[d].rain),precipitation_probability_max:dates.map(()=>null)}};
 }
@@ -228,11 +285,12 @@ async function refresh(){
   document.body.classList.add("loading");
   const u=`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}`+
     `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weather_code,is_day`+
-    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`+
+    `&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,relative_humidity_2m,is_day`+
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset`+
     `&past_days=7&forecast_days=8&timezone=auto`;
   try{
     let j;
-    try{j=await getJSON(u,8000);j.src="Open-Meteo"}
+    try{j=await getJSON(u,9000);j.src="Open-Meteo";j.hours=omHours(j)}
     catch(e1){j=await fromMet(place)}
     if(my!==req)return;
     data=j;lastFetch=Date.now();
@@ -270,17 +328,18 @@ function render(){
     const d=pd(t),[dt,dk]=D.wx?D.wx[i]:wx(D.weather_code[i]);
     const cls=i<ti?"past":i===ti?"today":"";
     const rain=D.precipitation_sum[i];
-    return `<div class="day ${cls}" title="${esc(dt)}">
+    return `<button type="button" class="day ${cls}" data-i="${i}" aria-label="Full forecast for ${esc(d.toLocaleDateString("en-NZ",{weekday:"long",day:"numeric",month:"long"}))}">
       <div class="d">${i===ti?"Today":esc(d.toLocaleDateString("en-NZ",{weekday:"short"}))}</div>
       <div class="n">${esc(d.toLocaleDateString("en-NZ",{day:"numeric",month:"short"}))}</div>
       ${icon(dk,40,false)}
       <div class="hi">${rnd(D.temperature_2m_max[i])}°</div>
       <div class="lo">${rnd(D.temperature_2m_min[i])}°</div>
-      <div class="r">${rain==null?"–":rain.toFixed(1)} mm</div></div>`;
+      <div class="r">${rain==null?"–":rain.toFixed(1)} mm</div><div class="more">Details ›</div></button>`;
   }).join("");
   const box=$("days"),card=box.children[ti];
   if(card)box.scrollLeft=card.offsetLeft-box.clientWidth/2+card.clientWidth/2;
   draw();
+  if(openDay>=0)openDetail(openDay);
 }
 
 const svg=$("chart");
@@ -316,9 +375,70 @@ function draw(){
     const lab=narrow?w.slice(0,2):(i===ti?"Today":w);
     s+=`<text x="${X(i)}" y="${H-B+20}" text-anchor="middle" class="ax${i===ti?" tb":""}">${esc(lab)}</text><text x="${X(i)}" y="${H-B+37}" text-anchor="middle" class="ax">${d.getDate()}</text>`;
   });
+  for(let i=0;i<n;i++)s+=`<rect class="hit" data-i="${i}" x="${L+step*i}" y="0" width="${step}" height="${H}" fill="transparent"><title>Tap for full forecast</title></rect>`;
   svg.innerHTML=s;
 }
 const ro=new ResizeObserver(draw);ro.observe(svg);
+
+let openDay=-1;
+const hsvg=$("hchart");
+function fmtT(t){const h=+t.slice(11,13);return h===0?"12am":h<12?h+"am":h===12?"12pm":(h-12)+"pm"}
+function openDetail(i){
+  if(!data)return;
+  const D=data.daily;if(i<0||i>=D.time.length)return;
+  openDay=i;
+  const ti=todayIdx(),date=D.time[i],d=pd(date),[dt,dk]=D.wx?D.wx[i]:wx(D.weather_code[i]);
+  const hrs=(data.hours||[]).filter(h=>h.t.slice(0,10)===date);
+  $("dtitle").textContent=i===ti?"Today":d.toLocaleDateString("en-NZ",{weekday:"long"});
+  $("dsub").textContent=d.toLocaleDateString("en-NZ",{day:"numeric",month:"long",year:"numeric"})+(i<ti?" · past day (model data)":"")+" · "+place.name;
+  $("dprev").disabled=i===0;$("dnext").disabled=i===D.time.length-1;
+  const pick=(k)=>D[k]?D[k][i]:null, hm=v=>{if(!v)return null;const h=+v.slice(11,13),m=v.slice(14,16);return (h%12||12)+":"+m+(h<12?"am":"pm")};
+  const winds=hrs.map(h=>h.wind).filter(v=>v!=null),hums=hrs.map(h=>h.hum).filter(v=>v!=null);
+  const feelsMax=pick("apparent_temperature_max"),feelsMin=pick("apparent_temperature_min");
+  const windMax=pick("wind_speed_10m_max")!=null?pick("wind_speed_10m_max"):winds.length?Math.max(...winds):null;
+  const pp=pick("precipitation_probability_max"),rs=pick("precipitation_sum"),uv=pick("uv_index_max"),gust=pick("wind_gusts_10m_max");
+  const st=[
+    ["Rain",rs==null?null:rs.toFixed(1)+" mm"],
+    ["Chance of rain",pp==null?null:pp+"%"],
+    ["Feels like",feelsMax==null?null:`${rnd(feelsMax)}° / ${rnd(feelsMin)}°`],
+    ["Wind max",windMax==null?null:rnd(windMax)+" km/h"],
+    ["Gusts",gust==null?null:rnd(gust)+" km/h"],
+    ["UV index",uv==null?null:(Math.round(uv*10)/10)+(uv>=8?" very high":uv>=6?" high":uv>=3?" moderate":" low")],
+    ["Humidity",hums.length?`${rnd(Math.min(...hums))}–${rnd(Math.max(...hums))}%`:null],
+    ["Sunrise",hm(pick("sunrise"))],
+    ["Sunset",hm(pick("sunset"))]
+  ].filter(x=>x[1]!=null);
+  $("dsum").innerHTML=`<div class="dmain">${icon(dk,72,false)}<div><div class="dcond">${esc(dt)}</div><div class="dhl"><span class="hi">${rnd(D.temperature_2m_max[i])}°</span> <span class="lo">${rnd(D.temperature_2m_min[i])}°</span></div></div></div>
+    <div class="dstats">${st.map(([a,b])=>`<div><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join("")}</div>`;
+  $("hrs").innerHTML=hrs.length?`<div class="hrow hhead"><span>Time</span><span>Conditions</span><span>Temp</span><span>Rain</span><span>Wind</span></div>`+hrs.map(h=>`<div class="hrow">
+      <span class="ht">${fmtT(h.t)}</span>
+      <span class="hc">${icon(h.wx[1],30,h.night)}<span>${esc(h.wx[0])}</span></span>
+      <span class="hv"><b>${rnd(h.temp)}°</b>${h.feels!=null?`<small>feels ${rnd(h.feels)}°</small>`:""}</span>
+      <span class="hr">${h.pop!=null?h.pop+"%":""}${h.rain?`<small>${h.rain.toFixed(1)} mm</small>`:h.pop==null?"–":""}</span>
+      <span class="hw">${rnd(h.wind)}<small>km/h ${dir(h.wdir)}</small></span></div>`).join(""):`<p class="none">Hourly details aren't available for this day.</p>`;
+  $("sheet").classList.add("open");$("sheet").setAttribute("aria-hidden","false");document.body.classList.add("lock");
+  $("panel").scrollTop=0;
+  drawHours();
+  $("dclose").focus({preventScroll:true});
+}
+function closeDetail(){openDay=-1;$("sheet").classList.remove("open");$("sheet").setAttribute("aria-hidden","true");document.body.classList.remove("lock")}
+function drawHours(){
+  if(openDay<0||!data)return;
+  const date=data.daily.time[openDay],hrs=(data.hours||[]).filter(h=>h.t.slice(0,10)===date&&h.temp!=null);
+  const W=hsvg.clientWidth,H=hsvg.clientHeight;if(!W||!H)return;
+  if(hrs.length<2){hsvg.innerHTML="";$("hfig").style.display="none";return}
+  $("hfig").style.display="";
+  const L=8,R=8,T=26,B=40,n=hrs.length,step=(W-L-R)/n,X=i=>L+step*(i+.5);
+  const v=hrs.map(h=>h.temp),mn=Math.min(...v)-2,mx=Math.max(...v)+2,Y=t=>T+(mx-t)/(mx-mn)*(H-T-B-24);
+  const every=Math.max(1,Math.ceil(n/(W<520?6:12)));
+  let s="";
+  hrs.forEach((h,i)=>{const p=h.pop!=null?h.pop/100:h.rain?Math.min(1,h.rain/4):0;if(p>0){const bh=p*22;s+=`<rect x="${X(i)-step*.35}" y="${H-B-bh}" width="${step*.7}" height="${bh}" rx="2" style="fill:var(--cold)" opacity=".45"/>`}});
+  s+=`<polyline points="${hrs.map((h,i)=>X(i).toFixed(1)+","+Y(h.temp).toFixed(1)).join(" ")}" fill="none" style="stroke:var(--warm)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  hrs.forEach((h,i)=>{if(i%every===0){s+=`<circle cx="${X(i)}" cy="${Y(h.temp)}" r="3.5" style="fill:var(--warm)"/><text x="${X(i)}" y="${Y(h.temp)-9}" text-anchor="middle" class="vh">${Math.round(h.temp)}°</text><text x="${X(i)}" y="${H-B+18}" text-anchor="middle" class="ax">${fmtT(h.t)}</text>`}});
+  s+=`<text x="${L}" y="14" class="lab">Temperature by hour · bars show chance of rain</text>`;
+  hsvg.innerHTML=s;
+}
+const hro=new ResizeObserver(drawHours);hro.observe(hsvg);
 
 function hideResults(){$("results").style.display="none"}
 async function search(q){
@@ -402,6 +522,13 @@ $("geo").addEventListener("click",()=>{
   $("err").style.display="none";locate(false);
 });
 $("refresh").addEventListener("click",refresh);
+$("days").addEventListener("click",e=>{const b=e.target.closest(".day");if(b)openDetail(+b.dataset.i)});
+svg.addEventListener("click",e=>{const r=e.target.closest(".hit");if(r)openDetail(+r.dataset.i)});
+$("dclose").addEventListener("click",closeDetail);
+$("dprev").addEventListener("click",()=>openDetail(openDay-1));
+$("dnext").addEventListener("click",()=>openDetail(openDay+1));
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeDetail()});
+document.addEventListener("keydown",e=>{if(openDay<0)return;if(e.key==="Escape")closeDetail();if(e.key==="ArrowLeft")openDetail(openDay-1);if(e.key==="ArrowRight")openDetail(openDay+1)});
 $("retry").addEventListener("click",refresh);
 setInterval(refresh,10*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-lastFetch>5*60*1000)refresh()});
