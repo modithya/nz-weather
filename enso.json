@@ -1,0 +1,19 @@
+{
+  "asof": "5 December 2026",
+  "level": 4,
+  "label": "Very strong El Niño",
+  "summary": "A very strong El Niño is under way in the tropical Pacific. Earth Sciences NZ expects it to peak around November–December 2026 and not to fade to neutral before April–May 2027.",
+  "noaa": "NOAA status: El Niño Advisory (12 Nov 2026)",
+  "nationwide": "Windier than usual across much of New Zealand, with hot spikes on windy days in the east.",
+  "regions": {
+    "dry":   {"title": "Drier than normal", "risk": "Drought risk", "text": "Northern and eastern North Island have the highest odds of dry weather. Save water and watch for drought and fire restrictions."},
+    "fire":  {"title": "Hot, dry nor'westers", "risk": "High wildfire risk", "text": "Canterbury, Otago and Marlborough have elevated wildfire risk, with dry spells and very hot windy days. Check fire bans before lighting any fire."},
+    "wet":   {"title": "Stormy and wet", "risk": "Flooding risk", "text": "The west and lower South Island can expect frequent fronts and heavy rain, with a higher chance of flooding."},
+    "other": {"title": "Windy and changeable", "risk": "Strong wind risk", "text": "Expect more westerly winds than usual, with some dry spells and occasional hot days."}
+  },
+  "links": [
+    {"text": "Fire bans: checkitsalright.nz", "url": "https://www.checkitsalright.nz/"},
+    {"text": "Earth Sciences NZ outlook", "url": "https://niwa.co.nz/outlook"},
+    {"text": "About this El Niño", "url": "https://niwa.co.nz/news/el-nino-2026-what-you-need-know"}
+  ]
+}

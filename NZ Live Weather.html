@@ -121,6 +121,23 @@ body.lock{overflow:hidden}
 .hhead span:nth-child(n+3){text-align:right}
 .none{color:var(--mute)}
 @media(max-width:520px){.dstats{grid-template-columns:repeat(2,minmax(0,1fr))}.dstats div:last-child:nth-child(odd){grid-column:span 2}.hrow{grid-template-columns:44px minmax(0,1fr) 54px 50px 58px;gap:6px}.hc span{display:none}.hhead span:nth-child(2){visibility:hidden}}
+.enso{border:2px solid var(--warm);border-radius:20px;padding:18px clamp(16px,3vw,24px);margin-bottom:32px;background:linear-gradient(135deg,rgba(239,90,31,.10),rgba(239,90,31,0) 60%)}
+.eh{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.ek{font-size:13px;font-weight:600;color:var(--warm)}
+.enso h2{margin:2px 0 0}
+.meter{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:min(100%,300px)}
+.meter div{text-align:center;font-size:11px;color:var(--mute)}
+.meter i{display:block;height:10px;border-radius:5px;background:var(--line);margin-bottom:4px}
+.meter .on i{background:var(--warm)}.meter .cur{color:var(--warm);font-weight:700}
+.enso p{margin:10px 0 0;max-width:70ch}
+.elocal{margin-top:14px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.elocal .er{display:inline-block;background:var(--warm);color:#fff;font-size:12px;font-weight:700;border-radius:10px;padding:2px 10px;margin-bottom:6px}
+.elocal b{display:block;font:700 18px Archivo,sans-serif}
+.elocal span{color:var(--mute);font-size:15px}
+.enat{color:var(--mute);font-size:15px}
+.elinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.elinks a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:500;background:var(--bg)}
+.easof{font-size:12px;color:var(--mute)}
 footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 footer a{color:inherit}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -157,6 +174,17 @@ footer a{color:inherit}
 </div></header>
 
 <main class="band"><div class="wrap">
+  <section class="enso" id="enso" hidden aria-labelledby="ensoT">
+    <div class="eh">
+      <div><div class="ek">El Niño status</div><h2 id="ensoT"></h2></div>
+      <div class="meter" id="emeter" aria-hidden="true"></div>
+    </div>
+    <p id="esum"></p>
+    <div class="elocal" id="elocal"></div>
+    <p class="enat" id="enat"></p>
+    <div class="elinks" id="elinks"></div>
+    <p class="easof" id="easof"></p>
+  </section>
   <h2>Past 7 days and next 7 days</h2>
   <p class="sub">Tap any day for its full forecast. Daily <span class="key" style="background:var(--warm)"></span>high and <span class="key" style="background:var(--cold)"></span>low in °C. The shaded side is the past week; today is outlined.</p>
   <div class="fig"><svg id="chart" role="img" aria-label="Daily high and low temperatures for the past 7 days and next 7 days"></svg></div>
@@ -228,7 +256,7 @@ function renderChips(){
 }
 
 function setPlace(p){
-  place=p;save();renderChips();
+  place=p;save();renderChips();if(typeof renderEnso==="function")renderEnso();
   $("city").textContent=p.name;
   $("region").textContent=p.region||"";
   $("q").value="";hideResults();
@@ -380,6 +408,35 @@ function draw(){
 }
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
+let enso=null;
+function ensoZone(p){
+  const r=((p&&p.region)||"")+" "+((p&&p.name)||"");
+  if(/canterbury|otago|marlborough|christchurch|queenstown|dunedin|timaru|blenheim/i.test(r)&&!/west coast/i.test(r))return"fire";
+  if(/west coast|southland|fiordland|invercargill|greymouth|hokitika/i.test(r))return"wet";
+  if(/northland|auckland|waikato|bay of plenty|gisborne|hawke|whang|hamilton|tauranga|rotorua|napier|hastings/i.test(r))return"dry";
+  if(p&&p.lat!=null){
+    if(p.lat>-39.6)return"dry";
+    if(p.lat<-41.5){if(p.lon<170.2||p.lat<-46)return"wet";return"fire"}
+  }
+  return"other";
+}
+function renderEnso(){
+  if(!enso||!place)return;
+  const z=enso.regions[ensoZone(place)]||enso.regions.other;
+  $("ensoT").textContent=enso.label;
+  $("esum").textContent=enso.summary;
+  $("emeter").innerHTML=["Neutral","Weak","Moderate","Strong","Very strong"].map((n,i)=>`<div class="${i<=enso.level?"on":""} ${i===enso.level?"cur":""}"><i></i>${n}</div>`).join("");
+  $("elocal").innerHTML=`<div class="er">${esc(z.risk)}</div><b>${esc(place.name)}: ${esc(z.title)}</b><span>${esc(z.text)}</span>`;
+  $("enat").textContent=enso.nationwide;
+  $("elinks").innerHTML=(enso.links||[]).filter(l=>/^https:\/\//.test(l.url)).map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.text)} ↗</a>`).join("");
+  $("easof").textContent=`Updated ${enso.asof} · Sources: Earth Sciences New Zealand, NOAA. ${enso.noaa}`;
+  $("enso").hidden=false;
+}
+async function loadEnso(){
+  if(!/^https?:$/.test(location.protocol))return;
+  try{const r=await fetch("enso.json",{cache:"no-cache"});if(r.ok){enso=await r.json();renderEnso()}}catch(e){}
+}
+
 let openDay=-1;
 const hsvg=$("hchart");
 function fmtT(t){const h=+t.slice(11,13);return h===0?"12am":h<12?h+"am":h===12?"12pm":(h-12)+"pm"}
@@ -508,7 +565,7 @@ function locate(quiet){
     const sb=await suburbOf(lat,lon);
     if(place&&place.mine&&place.lat===lat&&place.lon===lon){
       place.name=sb?sb.name:"Your location";place.region=sb?sb.region:`${lat.toFixed(2)}, ${lon.toFixed(2)}`;
-      save();$("city").textContent=place.name;$("region").textContent=place.region;
+      save();$("city").textContent=place.name;$("region").textContent=place.region;renderEnso();
       if(data)document.title=`${$("t").textContent} ${place.name} · NZ Live Weather`;
     }
   },()=>{
@@ -537,6 +594,7 @@ const saved=loadSaved();
 const [n0,la0,lo0,rg0]=CITIES[0];
 setPlace(saved||{name:n0,region:rg0,lat:la0,lon:lo0});
 if(saved&&saved.mine)locate(true);
+loadEnso();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
